@@ -1,39 +1,49 @@
 package poseidon
 
-// This is a customized implementation of the Poseidon hash function inside the BN254 field.
+// This is a customized implementation of the Poseidon hash function inside the scalar field of
+// a pairing-friendly curve (BN254 or BLS12-381; see instances.go).
 // This implementation is based on the following implementation:
 //
 // 		https://github.com/iden3/go-iden3-crypto/blob/master/poseidon/poseidon.go
 //
 // The input and output are modified to ingest Goldilocks field elements.
+//
+// The type and constant names keep their historical BN254 prefix: the chip itself is field
+// agnostic and takes its tables from the instance it was created with.
 
 import (
 	"math/big"
 
-	"github.com/consensys/gnark-crypto/ecc/bn254"
 	"github.com/consensys/gnark/frontend"
 	gl "github.com/succinctlabs/gnark-plonky2-verifier/goldilocks"
 )
 
+// Round numbers of the BN254 instance (the BLS12-381 one uses the same).
 const BN254_FULL_ROUNDS int = 8
 const BN254_PARTIAL_ROUNDS int = 56
 const BN254_SPONGE_WIDTH int = 4
 const BN254_SPONGE_RATE int = 3
 
 type BN254Chip struct {
-	api frontend.API `gnark:"-"`
-	gl  *gl.Chip     `gnark:"-"`
+	api  frontend.API      `gnark:"-"`
+	gl   *gl.Chip          `gnark:"-"`
+	inst *poseidonInstance `gnark:"-"`
 }
 
 type BN254State = [BN254_SPONGE_WIDTH]frontend.Variable
 type BN254HashOut = frontend.Variable
 
+// NewBN254Chip returns the Poseidon chip over the BN254 scalar field.
 func NewBN254Chip(api frontend.API) *BN254Chip {
-	if api.Compiler().Field().Cmp(bn254.ID.ScalarField()) != 0 {
-		panic("Gnark compiler not set to BN254 scalar field")
+	return newChip(api, bn254Instance())
+}
+
+func newChip(api frontend.API, inst *poseidonInstance) *BN254Chip {
+	if api.Compiler().Field().Cmp(inst.field) != 0 {
+		panic("Gnark compiler not set to " + inst.name + " scalar field")
 	}
 
-	return &BN254Chip{api: api, gl: gl.New(api)}
+	return &BN254Chip{api: api, gl: gl.New(api), inst: inst}
 }
 
 func (c *BN254Chip) Poseidon(state BN254State) BN254State {
@@ -128,39 +138,39 @@ func (c *BN254Chip) min(x, y int) int {
 }
 
 func (c *BN254Chip) fullRounds(state BN254State, isFirst bool) BN254State {
-	for i := 0; i < BN254_FULL_ROUNDS/2-1; i++ {
+	for i := 0; i < c.inst.fullRounds/2-1; i++ {
 		state = c.exp5state(state)
 		if isFirst {
 			state = c.ark(state, (i+1)*BN254_SPONGE_WIDTH)
 		} else {
-			state = c.ark(state, (BN254_FULL_ROUNDS/2+1)*BN254_SPONGE_WIDTH+BN254_PARTIAL_ROUNDS+i*BN254_SPONGE_WIDTH)
+			state = c.ark(state, (c.inst.fullRounds/2+1)*BN254_SPONGE_WIDTH+c.inst.partialRounds+i*BN254_SPONGE_WIDTH)
 		}
-		state = c.mix(state, mMatrix)
+		state = c.mix(state, c.inst.mMatrix)
 	}
 
 	state = c.exp5state(state)
 	if isFirst {
-		state = c.ark(state, (BN254_FULL_ROUNDS/2)*BN254_SPONGE_WIDTH)
-		state = c.mix(state, pMatrix)
+		state = c.ark(state, (c.inst.fullRounds/2)*BN254_SPONGE_WIDTH)
+		state = c.mix(state, c.inst.pMatrix)
 	} else {
-		state = c.mix(state, mMatrix)
+		state = c.mix(state, c.inst.mMatrix)
 	}
 
 	return state
 }
 
 func (c *BN254Chip) partialRounds(state BN254State) BN254State {
-	for i := 0; i < BN254_PARTIAL_ROUNDS; i++ {
+	for i := 0; i < c.inst.partialRounds; i++ {
 		state[0] = c.exp5(state[0])
-		state[0] = c.api.Add(state[0], cConstants[(BN254_FULL_ROUNDS/2+1)*BN254_SPONGE_WIDTH+i])
+		state[0] = c.api.Add(state[0], c.inst.cConstants[(c.inst.fullRounds/2+1)*BN254_SPONGE_WIDTH+i])
 
 		newState0 := frontend.Variable(0)
 		for j := 0; j < BN254_SPONGE_WIDTH; j++ {
-			newState0 = c.api.MulAcc(newState0, sConstants[(BN254_SPONGE_WIDTH*2-1)*i+j], state[j])
+			newState0 = c.api.MulAcc(newState0, c.inst.sConstants[(BN254_SPONGE_WIDTH*2-1)*i+j], state[j])
 		}
 
 		for k := 1; k < BN254_SPONGE_WIDTH; k++ {
-			state[k] = c.api.MulAcc(state[k], state[0], sConstants[(BN254_SPONGE_WIDTH*2-1)*i+BN254_SPONGE_WIDTH+k-1])
+			state[k] = c.api.MulAcc(state[k], state[0], c.inst.sConstants[(BN254_SPONGE_WIDTH*2-1)*i+BN254_SPONGE_WIDTH+k-1])
 		}
 		state[0] = newState0
 	}
@@ -172,7 +182,7 @@ func (c *BN254Chip) ark(state BN254State, it int) BN254State {
 	var result BN254State
 
 	for i := 0; i < len(state); i++ {
-		result[i] = c.api.Add(state[i], cConstants[it+i])
+		result[i] = c.api.Add(state[i], c.inst.cConstants[it+i])
 	}
 
 	return result
