@@ -26,7 +26,7 @@ func NewVerifierChip(api frontend.API, commonCircuitData types.CommonCircuitData
 	friChip := fri.NewChip(api, &commonCircuitData, &commonCircuitData.FriParams)
 	plonkChip := plonk.NewPlonkChip(api, commonCircuitData)
 	poseidonGlChip := poseidon.NewGoldilocksChip(api)
-	poseidonBN254Chip := poseidon.NewBN254Chip(api)
+	poseidonBN254Chip := poseidon.NewChip(api) // BN254 or BLS12-381, from the compiler field
 	return &VerifierChip{
 		api:               api,
 		glChip:            glChip,

@@ -27,7 +27,7 @@ func NewChip(
 	commonData *types.CommonCircuitData,
 	friParams *types.FriParams,
 ) *Chip {
-	poseidonBN254Chip := poseidon.NewBN254Chip(api)
+	poseidonBN254Chip := poseidon.NewChip(api) // BN254 or BLS12-381, from the compiler field
 	return &Chip{
 		api:               api,
 		poseidonBN254Chip: poseidonBN254Chip,

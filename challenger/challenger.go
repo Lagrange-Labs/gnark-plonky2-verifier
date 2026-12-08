@@ -28,7 +28,7 @@ func NewChip(api frontend.API) *Chip {
 		spongeState[i] = gl.Zero()
 	}
 	poseidonChip := poseidon.NewGoldilocksChip(api)
-	poseidonBN254Chip := poseidon.NewBN254Chip(api)
+	poseidonBN254Chip := poseidon.NewChip(api) // BN254 or BLS12-381, from the compiler field
 	return &Chip{
 		api:               api,
 		poseidonChip:      poseidonChip,
