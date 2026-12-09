@@ -103,38 +103,17 @@ type Chip struct {
 	collectedMutex      sync.Mutex
 }
 
-// keyValueStore is implemented by gnark's circuit builders and test engine (gnark's
-// internal/kvstore.Store), to share singletons while building a circuit.
-type keyValueStore interface {
-	SetKeyValue(key, value any)
-	GetKeyValue(key any) (value any)
-}
-
-// chipKey is the key of the circuit's Chip in its builder's key-value store.
-type chipKey struct{}
-
 var (
-	// poseidonChips caches the chips of APIs whose compiler has no key-value store. It keeps
-	// those APIs alive for good, so the key-value store is preferred.
-	poseidonChips = make(map[frontend.API]*Chip)
-	mutex         sync.Mutex
+	// Guards the cache of chips (chip_cache.go).
+	mutex sync.Mutex
 )
 
-// Creates a new Goldilocks Chip, or returns the one already created for this circuit.
-//
-// The chip is cached in the builder's key-value store, as gnark's rangecheck does, so that it
-// lives as long as the builder. A package-level map keyed by the API would keep the builder,
-// and thus the compiled constraint system it returns, alive for the rest of the process.
+// Creates a new Goldilocks Chip, or returns the one cached for this circuit (chip_cache.go).
 func New(api frontend.API) *Chip {
 	mutex.Lock()
 	defer mutex.Unlock()
 
-	kv, hasStore := api.Compiler().(keyValueStore)
-	if hasStore {
-		if chip, ok := kv.GetKeyValue(chipKey{}).(*Chip); ok {
-			return chip
-		}
-	} else if chip, ok := poseidonChips[api]; ok {
+	if chip := cachedChip(api); chip != nil {
 		return chip
 	}
 
@@ -174,11 +153,7 @@ func New(api frontend.API) *Chip {
 		c.rangeChecker = rangecheck.New(api)
 	}
 
-	if hasStore {
-		kv.SetKeyValue(chipKey{}, c)
-	} else {
-		poseidonChips[api] = c
-	}
+	cacheChip(api, c)
 
 	return c
 }
