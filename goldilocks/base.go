@@ -104,16 +104,16 @@ type Chip struct {
 }
 
 var (
-	poseidonChips = make(map[frontend.API]*Chip)
-	mutex         sync.Mutex
+	// Guards the cache of chips (chip_cache.go).
+	mutex sync.Mutex
 )
 
-// Creates a new Goldilocks Chip.
+// Creates a new Goldilocks Chip, or returns the one cached for this circuit (chip_cache.go).
 func New(api frontend.API) *Chip {
 	mutex.Lock()
 	defer mutex.Unlock()
 
-	if chip, ok := poseidonChips[api]; ok {
+	if chip := cachedChip(api); chip != nil {
 		return chip
 	}
 
@@ -153,7 +153,7 @@ func New(api frontend.API) *Chip {
 		c.rangeChecker = rangecheck.New(api)
 	}
 
-	poseidonChips[api] = c
+	cacheChip(api, c)
 
 	return c
 }

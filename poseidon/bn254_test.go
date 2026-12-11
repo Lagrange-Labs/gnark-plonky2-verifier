@@ -10,15 +10,15 @@ import (
 )
 
 type TestPoseidonBN254Circuit struct {
-	In  [BN254_SPONGE_WIDTH]frontend.Variable
-	Out [BN254_SPONGE_WIDTH]frontend.Variable
+	In  [NATIVE_SPONGE_WIDTH]frontend.Variable
+	Out [NATIVE_SPONGE_WIDTH]frontend.Variable
 }
 
 func (circuit *TestPoseidonBN254Circuit) Define(api frontend.API) error {
 	poseidonChip := NewBN254Chip(api)
 	output := poseidonChip.Poseidon(circuit.In)
 
-	for i := 0; i < BN254_SPONGE_WIDTH; i++ {
+	for i := 0; i < NATIVE_SPONGE_WIDTH; i++ {
 		api.AssertIsEqual(
 			output[i],
 			circuit.Out[i],
@@ -31,7 +31,7 @@ func (circuit *TestPoseidonBN254Circuit) Define(api frontend.API) error {
 func TestPoseidonBN254(t *testing.T) {
 	assert := test.NewAssert(t)
 
-	testCaseFn := func(in [BN254_SPONGE_WIDTH]frontend.Variable, out [BN254_SPONGE_WIDTH]frontend.Variable) {
+	testCaseFn := func(in [NATIVE_SPONGE_WIDTH]frontend.Variable, out [NATIVE_SPONGE_WIDTH]frontend.Variable) {
 		circuit := TestPoseidonBN254Circuit{In: in, Out: out}
 		witness := TestPoseidonBN254Circuit{In: in, Out: out}
 		err := test.IsSolved(&circuit, &witness, ecc.BN254.ScalarField())
@@ -88,8 +88,8 @@ func TestPoseidonBN254(t *testing.T) {
 	}
 
 	for _, testCase := range testCases {
-		var in [BN254_SPONGE_WIDTH]frontend.Variable
-		var out [BN254_SPONGE_WIDTH]frontend.Variable
+		var in [NATIVE_SPONGE_WIDTH]frontend.Variable
+		var out [NATIVE_SPONGE_WIDTH]frontend.Variable
 		copy(in[:], gl.StrArrayToFrontendVariableArray(testCase[0]))
 		copy(out[:], gl.StrArrayToFrontendVariableArray(testCase[1]))
 		testCaseFn(in, out)
