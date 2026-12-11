@@ -12,13 +12,13 @@ import (
 )
 
 type VerifierChip struct {
-	api               frontend.API             `gnark:"-"`
-	glChip            *gl.Chip                 `gnark:"-"`
-	poseidonGlChip    *poseidon.GoldilocksChip `gnark:"-"`
-	poseidonBN254Chip *poseidon.BN254Chip      `gnark:"-"`
-	plonkChip         *plonk.PlonkChip         `gnark:"-"`
-	friChip           *fri.Chip                `gnark:"-"`
-	commonData        types.CommonCircuitData  `gnark:"-"`
+	api                frontend.API             `gnark:"-"`
+	glChip             *gl.Chip                 `gnark:"-"`
+	poseidonGlChip     *poseidon.GoldilocksChip `gnark:"-"`
+	poseidonNativeChip *poseidon.NativeChip     `gnark:"-"`
+	plonkChip          *plonk.PlonkChip         `gnark:"-"`
+	friChip            *fri.Chip                `gnark:"-"`
+	commonData         types.CommonCircuitData  `gnark:"-"`
 }
 
 func NewVerifierChip(api frontend.API, commonCircuitData types.CommonCircuitData) *VerifierChip {
@@ -26,15 +26,15 @@ func NewVerifierChip(api frontend.API, commonCircuitData types.CommonCircuitData
 	friChip := fri.NewChip(api, &commonCircuitData, &commonCircuitData.FriParams)
 	plonkChip := plonk.NewPlonkChip(api, commonCircuitData)
 	poseidonGlChip := poseidon.NewGoldilocksChip(api)
-	poseidonBN254Chip := poseidon.NewChip(api) // BN254 or BLS12-381, from the compiler field
+	poseidonNativeChip := poseidon.NewChip(api) // BN254 or BLS12-381, from the compiler field
 	return &VerifierChip{
-		api:               api,
-		glChip:            glChip,
-		poseidonGlChip:    poseidonGlChip,
-		poseidonBN254Chip: poseidonBN254Chip,
-		plonkChip:         plonkChip,
-		friChip:           friChip,
-		commonData:        commonCircuitData,
+		api:                api,
+		glChip:             glChip,
+		poseidonGlChip:     poseidonGlChip,
+		poseidonNativeChip: poseidonNativeChip,
+		plonkChip:          plonkChip,
+		friChip:            friChip,
+		commonData:         commonCircuitData,
 	}
 }
 
@@ -53,7 +53,7 @@ func (c *VerifierChip) GetChallenges(
 
 	var circuitDigest = verifierData.CircuitDigest
 
-	challenger.ObserveBN254Hash(circuitDigest)
+	challenger.ObserveNativeHash(circuitDigest)
 	challenger.ObserveHash(publicInputsHash)
 	challenger.ObserveCap(proof.WiresCap)
 	plonkBetas := challenger.GetNChallenges(numChallenges)

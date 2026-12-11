@@ -11,7 +11,7 @@ import (
 
 func DeserializeMerkleCap(merkleCapRaw []string) FriMerkleCap {
 	n := len(merkleCapRaw)
-	merkleCap := make([]poseidon.BN254HashOut, n)
+	merkleCap := make([]poseidon.NativeHashOut, n)
 	for i := 0; i < n; i++ {
 		capBigInt, _ := new(big.Int).SetString(merkleCapRaw[i], 10)
 		merkleCap[i] = frontend.Variable(capBigInt)
@@ -22,7 +22,7 @@ func DeserializeMerkleCap(merkleCapRaw []string) FriMerkleCap {
 func DeserializeMerkleProof(merkleProofRaw struct{ Siblings []interface{} }) FriMerkleProof {
 	n := len(merkleProofRaw.Siblings)
 	var mp FriMerkleProof
-	mp.Siblings = make([]poseidon.BN254HashOut, n)
+	mp.Siblings = make([]poseidon.NativeHashOut, n)
 	for i := 0; i < n; i++ {
 		element := merkleProofRaw.Siblings[i].(struct{ Elements []uint64 })
 		mp.Siblings[i] = gl.Uint64ArrayToVariableArray(element.Elements)
@@ -50,13 +50,13 @@ func DeserializeOpeningSet(openingSetRaw struct {
 	}
 }
 
-func StringArrayToHashBN254Array(rawHashes []string) []poseidon.BN254HashOut {
-	hashes := []poseidon.BN254HashOut{}
+func StringArrayToNativeHashArray(rawHashes []string) []poseidon.NativeHashOut {
+	hashes := []poseidon.NativeHashOut{}
 
 	for i := 0; i < len(rawHashes); i++ {
 		hashBigInt, _ := new(big.Int).SetString(rawHashes[i], 10)
 		hashVar := frontend.Variable(hashBigInt)
-		hashes = append(hashes, poseidon.BN254HashOut(hashVar))
+		hashes = append(hashes, poseidon.NativeHashOut(hashVar))
 	}
 
 	return hashes
@@ -86,7 +86,7 @@ func DeserializeFriProof(openingProofRaw struct {
 
 	openingProof.CommitPhaseMerkleCaps = make([]FriMerkleCap, len(openingProofRaw.CommitPhaseMerkleCaps))
 	for i := 0; i < len(openingProofRaw.CommitPhaseMerkleCaps); i++ {
-		openingProof.CommitPhaseMerkleCaps[i] = StringArrayToHashBN254Array(openingProofRaw.CommitPhaseMerkleCaps[i])
+		openingProof.CommitPhaseMerkleCaps[i] = StringArrayToNativeHashArray(openingProofRaw.CommitPhaseMerkleCaps[i])
 	}
 
 	numQueryRoundProofs := len(openingProofRaw.QueryRoundProofs)
@@ -97,14 +97,14 @@ func DeserializeFriProof(openingProofRaw struct {
 		openingProof.QueryRoundProofs[i].InitialTreesProof.EvalsProofs = make([]FriEvalProof, numEvalProofs)
 		for j := 0; j < numEvalProofs; j++ {
 			openingProof.QueryRoundProofs[i].InitialTreesProof.EvalsProofs[j].Elements = gl.Uint64ArrayToVariableArray(openingProofRaw.QueryRoundProofs[i].InitialTreesProof.EvalsProofs[j].LeafElements)
-			openingProof.QueryRoundProofs[i].InitialTreesProof.EvalsProofs[j].MerkleProof.Siblings = StringArrayToHashBN254Array(openingProofRaw.QueryRoundProofs[i].InitialTreesProof.EvalsProofs[j].MerkleProof.Hash)
+			openingProof.QueryRoundProofs[i].InitialTreesProof.EvalsProofs[j].MerkleProof.Siblings = StringArrayToNativeHashArray(openingProofRaw.QueryRoundProofs[i].InitialTreesProof.EvalsProofs[j].MerkleProof.Hash)
 		}
 
 		numSteps := len(openingProofRaw.QueryRoundProofs[i].Steps)
 		openingProof.QueryRoundProofs[i].Steps = make([]FriQueryStep, numSteps)
 		for j := 0; j < numSteps; j++ {
 			openingProof.QueryRoundProofs[i].Steps[j].Evals = gl.Uint64ArrayToQuadraticExtensionArray(openingProofRaw.QueryRoundProofs[i].Steps[j].Evals)
-			openingProof.QueryRoundProofs[i].Steps[j].MerkleProof.Siblings = StringArrayToHashBN254Array(openingProofRaw.QueryRoundProofs[i].Steps[j].MerkleProof.Siblings)
+			openingProof.QueryRoundProofs[i].Steps[j].MerkleProof.Siblings = StringArrayToNativeHashArray(openingProofRaw.QueryRoundProofs[i].Steps[j].MerkleProof.Siblings)
 		}
 	}
 
@@ -151,6 +151,11 @@ func DeserializeVerifierOnlyCircuitData(raw types.VerifierOnlyCircuitDataRaw) Ve
 	verifierOnlyCircuitData.ConstantSigmasCap = DeserializeMerkleCap(raw.ConstantsSigmasCap)
 	circuitDigestBigInt, _ := new(big.Int).SetString(raw.CircuitDigest, 10)
 	circuitDigestVar := frontend.Variable(circuitDigestBigInt)
-	verifierOnlyCircuitData.CircuitDigest = poseidon.BN254HashOut(circuitDigestVar)
+	verifierOnlyCircuitData.CircuitDigest = poseidon.NativeHashOut(circuitDigestVar)
 	return verifierOnlyCircuitData
+}
+
+// Deprecated: use StringArrayToNativeHashArray.
+func StringArrayToHashBN254Array(rawHashes []string) []poseidon.NativeHashOut {
+	return StringArrayToNativeHashArray(rawHashes)
 }

@@ -28,8 +28,8 @@ func bn254Instance() *poseidonInstance {
 	return &poseidonInstance{
 		name:          "BN254",
 		field:         ecc.BN254.ScalarField(),
-		fullRounds:    BN254_FULL_ROUNDS,
-		partialRounds: BN254_PARTIAL_ROUNDS,
+		fullRounds:    NATIVE_FULL_ROUNDS,
+		partialRounds: NATIVE_PARTIAL_ROUNDS,
 		cConstants:    cConstants,
 		sConstants:    sConstants,
 		mMatrix:       mMatrix,
@@ -51,12 +51,12 @@ func bls12381Instance() *poseidonInstance {
 }
 
 // NewBLS12381Chip returns the Poseidon chip over the BLS12-381 scalar field.
-func NewBLS12381Chip(api frontend.API) *BN254Chip {
+func NewBLS12381Chip(api frontend.API) *NativeChip {
 	return newChip(api, bls12381Instance())
 }
 
 // NewChip returns the Poseidon chip matching the field the circuit is compiled over.
-func NewChip(api frontend.API) *BN254Chip {
+func NewChip(api frontend.API) *NativeChip {
 	field := api.Compiler().Field()
 	for _, inst := range []*poseidonInstance{bn254Instance(), bls12381Instance()} {
 		if field.Cmp(inst.field) == 0 {

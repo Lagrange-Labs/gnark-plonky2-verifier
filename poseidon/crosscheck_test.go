@@ -37,7 +37,7 @@ var crossCheckCurves = []crossCheckCurve{
 
 // Circuits name their chip constructor instead of holding the function: gnark's test engine
 // deep-copies circuits, which fails on function-typed fields.
-var chipConstructors = map[string]func(frontend.API) *BN254Chip{
+var chipConstructors = map[string]func(frontend.API) *NativeChip{
 	"bn254":    NewBN254Chip,
 	"bls12381": NewBLS12381Chip,
 	"auto":     NewChip,
@@ -129,9 +129,9 @@ func assertSolved(t *testing.T, curve crossCheckCurve, circuit, witness frontend
 // --- Circuits: thin wrappers over the production chip methods. ---
 
 type crossPermutationCircuit struct {
-	In      BN254State
-	Out     BN254State
-	Chip    string `gnark:"-"` // constructor name, see chipConstructors
+	In   NativeState
+	Out  NativeState
+	Chip string `gnark:"-"` // constructor name, see chipConstructors
 }
 
 func (c *crossPermutationCircuit) Define(api frontend.API) error {
@@ -146,13 +146,13 @@ type crossHashCircuit struct {
 	In  []gl.Variable
 	Out frontend.Variable
 	// Selects HashOrNoop instead of HashNoPad; not part of the witness.
-	OrNoop  bool                          `gnark:"-"`
-	Chip    string `gnark:"-"` // constructor name, see chipConstructors
+	OrNoop bool   `gnark:"-"`
+	Chip   string `gnark:"-"` // constructor name, see chipConstructors
 }
 
 func (c *crossHashCircuit) Define(api frontend.API) error {
 	chip := chipConstructors[c.Chip](api)
-	var out BN254HashOut
+	var out NativeHashOut
 	if c.OrNoop {
 		out = chip.HashOrNoop(c.In)
 	} else {
@@ -173,9 +173,9 @@ func (c *crossTwoToOneCircuit) Define(api frontend.API) error {
 }
 
 type crossToVecCircuit struct {
-	In      frontend.Variable
-	Out     []frontend.Variable
-	Chip    string `gnark:"-"` // constructor name, see chipConstructors
+	In   frontend.Variable
+	Out  []frontend.Variable
+	Chip string `gnark:"-"` // constructor name, see chipConstructors
 }
 
 func (c *crossToVecCircuit) Define(api frontend.API) error {
@@ -201,7 +201,7 @@ func TestCrossCheckPermutation(t *testing.T) {
 			for i, tc := range v.Permutation {
 				t.Run(fmt.Sprintf("%s/case_%d", ctor, i), func(t *testing.T) {
 					w := crossPermutationCircuit{Chip: ctor}
-					for j := 0; j < BN254_SPONGE_WIDTH; j++ {
+					for j := 0; j < NATIVE_SPONGE_WIDTH; j++ {
 						w.In[j] = bigFromDec(t, tc.Input[j])
 						w.Out[j] = bigFromDec(t, tc.Output[j])
 					}
@@ -222,10 +222,10 @@ func testCrossCheckHash(t *testing.T, orNoop bool) {
 			t.Run(fmt.Sprintf("len_%d", len(tc.Input)), func(t *testing.T) {
 				circuit := crossHashCircuit{In: make([]gl.Variable, len(tc.Input)), OrNoop: orNoop, Chip: curve.name}
 				witness := crossHashCircuit{
-					In:      gl.Uint64ArrayToVariableArray(tc.Input),
-					Out:     bigFromDec(t, tc.Output),
-					OrNoop:  orNoop,
-					Chip: curve.name,
+					In:     gl.Uint64ArrayToVariableArray(tc.Input),
+					Out:    bigFromDec(t, tc.Output),
+					OrNoop: orNoop,
+					Chip:   curve.name,
 				}
 				assertSolved(t, curve, &circuit, &witness)
 			})
@@ -241,10 +241,10 @@ func TestCrossCheckTwoToOne(t *testing.T) {
 		for i, tc := range v.TwoToOne {
 			t.Run(fmt.Sprintf("case_%d", i), func(t *testing.T) {
 				assertSolved(t, curve, &crossTwoToOneCircuit{Chip: curve.name}, &crossTwoToOneCircuit{
-					Left:    bigFromDec(t, tc.Left),
-					Right:   bigFromDec(t, tc.Right),
-					Out:     bigFromDec(t, tc.Output),
-					Chip: curve.name,
+					Left:  bigFromDec(t, tc.Left),
+					Right: bigFromDec(t, tc.Right),
+					Out:   bigFromDec(t, tc.Output),
+					Chip:  curve.name,
 				})
 			})
 		}
