@@ -12,12 +12,12 @@ import (
 )
 
 type Chip struct {
-	api               frontend.API `gnark:"-"`
-	poseidonChip      *poseidon.GoldilocksChip
-	poseidonBN254Chip *poseidon.BN254Chip
-	spongeState       poseidon.GoldilocksState
-	inputBuffer       []gl.Variable
-	outputBuffer      []gl.Variable
+	api                frontend.API `gnark:"-"`
+	poseidonChip       *poseidon.GoldilocksChip
+	poseidonNativeChip *poseidon.NativeChip
+	spongeState        poseidon.GoldilocksState
+	inputBuffer        []gl.Variable
+	outputBuffer       []gl.Variable
 }
 
 func NewChip(api frontend.API) *Chip {
@@ -28,14 +28,14 @@ func NewChip(api frontend.API) *Chip {
 		spongeState[i] = gl.Zero()
 	}
 	poseidonChip := poseidon.NewGoldilocksChip(api)
-	poseidonBN254Chip := poseidon.NewBN254Chip(api)
+	poseidonNativeChip := poseidon.NewChip(api) // BN254 or BLS12-381, from the compiler field
 	return &Chip{
-		api:               api,
-		poseidonChip:      poseidonChip,
-		poseidonBN254Chip: poseidonBN254Chip,
-		spongeState:       spongeState,
-		inputBuffer:       inputBuffer,
-		outputBuffer:      outputBuffer,
+		api:                api,
+		poseidonChip:       poseidonChip,
+		poseidonNativeChip: poseidonNativeChip,
+		spongeState:        spongeState,
+		inputBuffer:        inputBuffer,
+		outputBuffer:       outputBuffer,
 	}
 }
 
@@ -59,14 +59,14 @@ func (c *Chip) ObserveHash(hash poseidon.GoldilocksHashOut) {
 	c.ObserveElements(elements)
 }
 
-func (c *Chip) ObserveBN254Hash(hash poseidon.BN254HashOut) {
-	elements := c.poseidonBN254Chip.ToVec(hash)
+func (c *Chip) ObserveNativeHash(hash poseidon.NativeHashOut) {
+	elements := c.poseidonNativeChip.ToVec(hash)
 	c.ObserveElements(elements)
 }
 
-func (c *Chip) ObserveCap(cap []poseidon.BN254HashOut) {
+func (c *Chip) ObserveCap(cap []poseidon.NativeHashOut) {
 	for i := 0; i < len(cap); i++ {
-		c.ObserveBN254Hash(cap[i])
+		c.ObserveNativeHash(cap[i])
 	}
 }
 
@@ -163,4 +163,9 @@ func (c *Chip) duplexing() {
 	for i := 0; i < poseidon.SPONGE_RATE; i++ {
 		c.outputBuffer = append(c.outputBuffer, c.spongeState[i])
 	}
+}
+
+// Deprecated: use ObserveNativeHash.
+func (c *Chip) ObserveBN254Hash(hash poseidon.NativeHashOut) {
+	c.ObserveNativeHash(hash)
 }
