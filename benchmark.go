@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/consensys/gnark-crypto/ecc"
+	kzg_bn254 "github.com/consensys/gnark-crypto/ecc/bn254/kzg"
 	"github.com/consensys/gnark-crypto/kzg"
 	"github.com/consensys/gnark/backend/groth16"
 	"github.com/consensys/gnark/backend/plonk"
@@ -17,7 +18,7 @@ import (
 	"github.com/consensys/gnark/frontend/cs/r1cs"
 	"github.com/consensys/gnark/frontend/cs/scs"
 	"github.com/consensys/gnark/profile"
-	"github.com/consensys/gnark/test"
+	"github.com/consensys/gnark/test/unsafekzg"
 	"github.com/succinctlabs/gnark-plonky2-verifier/trusted_setup"
 	"github.com/succinctlabs/gnark-plonky2-verifier/types"
 	"github.com/succinctlabs/gnark-plonky2-verifier/variables"
@@ -77,10 +78,25 @@ func runBenchmark(plonky2Circuit string, proofSystem string, profileCircuit bool
 	}
 }
 
+// lagrangeSRS returns the Lagrange form of the canonical SRS `srs` over the PLONK domain of
+// `ccs` (the domain size gnark's unsafekzg uses).
+func lagrangeSRS(srs *kzg_bn254.SRS, ccs constraint.ConstraintSystem) (*kzg_bn254.SRS, error) {
+	size := ecc.NextPowerOfTwo(uint64(ccs.GetNbConstraints() + ccs.GetNbPublicVariables()))
+	if uint64(len(srs.Pk.G1)) < size {
+		return nil, fmt.Errorf("SRS too small: %d points for a domain of %d", len(srs.Pk.G1), size)
+	}
+	g1, err := kzg_bn254.ToLagrangeG1(srs.Pk.G1[:size])
+	if err != nil {
+		return nil, err
+	}
+	return &kzg_bn254.SRS{Pk: kzg_bn254.ProvingKey{G1: g1}, Vk: srs.Vk}, nil
+}
+
 func plonkProof(r1cs constraint.ConstraintSystem, circuitName string, dummy bool, saveArtifacts bool) {
 	var pk plonk.ProvingKey
 	var vk plonk.VerifyingKey
 	var srs kzg.SRS = kzg.NewSRS(ecc.BN254)
+	var srsLagrange kzg.SRS
 	var err error
 
 	proofWithPis := variables.DeserializeProofWithPublicInputs(types.ReadProofWithPublicInputs("testdata/" + circuitName + "/proof_with_public_inputs.json"))
@@ -102,7 +118,7 @@ func plonkProof(r1cs constraint.ConstraintSystem, circuitName string, dummy bool
 	if dummy {
 		fmt.Println("Using test setup")
 
-		srs, err = test.NewKZGSRS(r1cs)
+		srs, srsLagrange, err = unsafekzg.NewSRS(r1cs)
 
 		if err != nil {
 			panic(err)
@@ -125,9 +141,15 @@ func plonkProof(r1cs constraint.ConstraintSystem, circuitName string, dummy bool
 		if err != nil {
 			panic(err)
 		}
+
+		// plonk.Setup also takes the SRS in Lagrange form, over the circuit's domain.
+		srsLagrange, err = lagrangeSRS(srs.(*kzg_bn254.SRS), r1cs)
+		if err != nil {
+			panic(err)
+		}
 	}
 
-	pk, vk, err = plonk.Setup(r1cs, srs)
+	pk, vk, err = plonk.Setup(r1cs, srs, srsLagrange)
 
 	if err != nil {
 		fmt.Println(err)
